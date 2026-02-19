@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
+/* Global Dark Fintech Theme */
 body {
-  background-color: #f3f4f6;
-  color: #111827;
+  background-color: #0B1220;
+  color: #E5E7EB;
+  font-family: system-ui, -apple-system, sans-serif;
 }
 
 /* Micro-animations for fintech feel */
@@ -12,5 +14,23 @@ body {
 
 .card-hover:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+  box-shadow: 0 12px 24px rgba(56, 189, 248, 0.15);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B1220;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E293B;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #38BDF8;
 }

@@ -1,13 +1,73 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { rechargeWallet, getUsageSummary } from "../api/usageApi";
+import toast from "react-hot-toast";
 import SectionCard from "../components/SectionCard";
 
 function Wallet() {
-  const walletBalance = 2450;
+  const [rechargeAmount, setRechargeAmount] = useState("");
+  const [usageSummary, setUsageSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [recharging, setRecharging] = useState(false);
+  const { customerId } = useAuth();
 
-  const usageHistory = [
-    { id: 1, type: "Recharge", amount: 500, date: "2026-02-10" },
-    { id: 2, type: "Usage", amount: -120, date: "2026-02-12" },
-    { id: 3, type: "Usage", amount: -80, date: "2026-02-14" },
-  ];
+  // Calculate wallet balance from usage summary
+  const walletBalance = usageSummary 
+    ? (usageSummary.totalRecharged || 0) - (usageSummary.totalUsed || 0)
+    : 0;
+
+  useEffect(() => {
+    fetchWalletData();
+  }, [customerId]);
+
+  const fetchWalletData = async () => {
+    try {
+      setLoading(true);
+      const usageRes = await getUsageSummary(customerId);
+      setUsageSummary(usageRes.data.data);
+    } catch (err) {
+      console.error("Failed to load wallet data:", err);
+      toast.error("Failed to load wallet data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRecharge = async () => {
+    if (!rechargeAmount || parseFloat(rechargeAmount) <= 0) {
+      toast.error("Please enter a valid amount");
+      return;
+    }
+
+    setRecharging(true);
+    try {
+      const res = await rechargeWallet({
+        customerId: parseInt(customerId),
+        amount: parseFloat(rechargeAmount)
+      });
+
+      if (res.data.success) {
+        toast.success("Wallet recharged successfully!");
+        setRechargeAmount("");
+        fetchWalletData(); // Refresh wallet data
+      } else {
+        toast.error(res.data.message || "Recharge failed");
+      }
+    } catch (err) {
+      console.error("Recharge error:", err);
+      toast.error(err.response?.data?.message || "Recharge failed");
+    } finally {
+      setRecharging(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center py-10">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -23,39 +83,40 @@ function Wallet() {
             type="number"
             placeholder="Enter amount"
             className="border px-3 py-2 rounded w-full"
+            value={rechargeAmount}
+            onChange={(e) => setRechargeAmount(e.target.value)}
+            min="1"
           />
-          <button className="bg-accent text-white px-6 py-2 rounded hover:bg-blue-600 transition">
-            Recharge
+          <button 
+            className="bg-accent text-white px-6 py-2 rounded hover:bg-blue-600 transition disabled:opacity-50"
+            onClick={handleRecharge}
+            disabled={recharging}
+          >
+            {recharging ? "Processing..." : "Recharge"}
           </button>
         </div>
       </SectionCard>
 
-      {/* Usage History */}
-      <SectionCard title="Usage History">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-gray-500 border-b">
-              <th className="pb-2">Type</th>
-              <th className="pb-2">Amount</th>
-              <th className="pb-2">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {usageHistory.map((item) => (
-              <tr key={item.id} className="border-b last:border-none">
-                <td className="py-2">{item.type}</td>
-                <td
-                  className={`py-2 ${
-                    item.amount < 0 ? "text-red-500" : "text-green-600"
-                  }`}
-                >
-                  ₹ {item.amount}
-                </td>
-                <td className="py-2">{item.date}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Usage Summary */}
+      <SectionCard title="Usage Summary">
+        {usageSummary ? (
+          <div className="space-y-3">
+            <div className="flex justify-between">
+              <span className="text-gray-600">Total Recharged:</span>
+              <span className="font-semibold text-green-600">₹ {usageSummary.totalRecharged || 0}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Total Used:</span>
+              <span className="font-semibold text-red-500">₹ {usageSummary.totalUsed || 0}</span>
+            </div>
+            <div className="flex justify-between pt-3 border-t">
+              <span className="text-gray-600">Current Balance:</span>
+              <span className="font-semibold text-accent">₹ {walletBalance}</span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-gray-500">No usage data available</p>
+        )}
       </SectionCard>
     </div>
   );

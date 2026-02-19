@@ -1,0 +1,34 @@
+📁 LOGO PLACEMENT INSTRUCTIONS
+================================
+
+Required File: logo.jpg
+
+Place your logo file here:
+src/assets/logo.jpg
+
+Logo Specifications:
+- File name: logo.jpg (or logo.png)
+- Recommended size: 144x144px or higher
+- Aspect ratio: Square or horizontal
+- Format: JPG, PNG, or SVG
+- Theme: Dark background with cyan/teal glow
+
+Logo Theme (from your description):
+✓ Telecom connectivity
+✓ Indian rupee (₹)
+✓ Digital wealth & security
+✓ Dark background
+✓ Cyan / teal glow
+✓ Subtle gold accent
+
+The logo is already integrated into:
+- Navbar component (automatically displays on all pages)
+- Height: 36px (auto-width scaled)
+- Position: Top-left corner
+
+If logo file is missing, the application will gracefully hide the image
+and show only the text "Telecom Wealth".
+
+Alternative file names supported (update Navbar.jsx import if needed):
+- logo.png
+- logo.svg

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backend Connectivity Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 2px solid #38BDF8;
+            padding-bottom: 10px;
+        }
+        button {
+            background: #38BDF8;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #0EA5E9;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🔧 Backend Connectivity Test</h1>
+        <p>Use this page to test if your backend API is accessible and if CORS is configured correctly.</p>
+        
+        <div class="test-section">
+            <h3>Test 1: Check API Gateway Health</h3>
+            <button onclick="testGatewayHealth()">Test Gateway</button>
+            <div id="gatewayResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Test 2: Test User Registration</h3>
+            <input type="email" id="regEmail" placeholder="Email (e.g., test@example.com)">
+            <input type="password" id="regPassword" placeholder="Password (min 6 chars)">
+            <button onclick="testRegistration()">Test Registration</button>
+            <div id="registrationResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Test 3: Test User Login</h3>
+            <input type="email" id="loginEmail" placeholder="Email">
+            <input type="password" id="loginPassword" placeholder="Password">
+            <button onclick="testLogin()">Test Login</button>
+            <div id="loginResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Test 4: Check All Services</h3>
+            <button onclick="checkAllServices()">Check All Services</button>
+            <div id="servicesResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📋 Quick Diagnosis</h3>
+            <button onclick="runQuickDiagnosis()">Run Full Diagnosis</button>
+            <div id="diagnosisResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8090';
+
+        function showResult(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.className = `result ${type}`;
+            element.textContent = message;
+        }
+
+        async function testGatewayHealth() {
+            showResult('gatewayResult', 'Testing...', 'info');
+            try {
+                const response = await fetch(`${API_BASE}/actuator/health`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult('gatewayResult', 
+                        '✅ API Gateway is UP and running!\n\n' + JSON.stringify(data, null, 2), 
+                        'success');
+                } else {
+                    showResult('gatewayResult', 
+                        `⚠️ Gateway responded with status: ${response.status}\n\nCheck if the gateway is running properly.`, 
+                        'warning');
+                }
+            } catch (error) {
+                if (error.message.includes('Failed to fetch')) {
+                    showResult('gatewayResult', 
+                        '❌ CANNOT REACH API GATEWAY!\n\n' +
+                        'Possible reasons:\n' +
+                        '1. API Gateway is not running on port 8090\n' +
+                        '2. CORS is not configured (most likely)\n' +
+                        '3. Firewall blocking the connection\n\n' +
+                        'Error: ' + error.message, 
+                        'error');
+                } else {
+                    showResult('gatewayResult', `❌ Error: ${error.message}`, 'error');
+                }
+            }
+        }
+
+        async function testRegistration() {
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+
+            if (!email || !password) {
+                showResult('registrationResult', '⚠️ Please enter email and password', 'warning');
+                return;
+            }
+
+            if (password.length < 6) {
+                showResult('registrationResult', '⚠️ Password must be at least 6 characters', 'warning');
+                return;
+            }
+
+            showResult('registrationResult', 'Testing registration...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showResult('registrationResult', 
+                        '✅ REGISTRATION SUCCESSFUL!\n\n' + 
+                        'Response:\n' + JSON.stringify(data, null, 2) +
+                        '\n\nYou can now test login with these credentials.', 
+                        'success');
+                } else {
+                    showResult('registrationResult', 
+                        `⚠️ Registration failed\n\n` +
+                        `Status: ${response.status}\n` +
+                        `Response:\n${JSON.stringify(data, null, 2)}`, 
+                        'warning');
+                }
+            } catch (error) {
+                if (error.message.includes('Failed to fetch')) {
+                    showResult('registrationResult', 
+                        '❌ CORS ERROR or CONNECTION FAILED!\n\n' +
+                        'This is the issue causing "Registration failed" in your app.\n\n' +
+                        'Solution: Configure CORS in API Gateway\n' +
+                        'See CORS_FIX_GUIDE.md for instructions.\n\n' +
+                        'Error: ' + error.message, 
+                        'error');
+                } else {
+                    showResult('registrationResult', `❌ Error: ${error.message}`, 'error');
+                }
+            }
+        }
+
+        async function testLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            if (!email || !password) {
+                showResult('loginResult', '⚠️ Please enter email and password', 'warning');
+                return;
+            }
+
+            showResult('loginResult', 'Testing login...', 'info');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showResult('loginResult', 
+                        '✅ LOGIN SUCCESSFUL!\n\n' + 
+                        'JWT Token received:\n' + data.data.substring(0, 50) + '...\n\n' +
+                        'Full Response:\n' + JSON.stringify(data, null, 2), 
+                        'success');
+                } else {
+                    showResult('loginResult', 
+                        `⚠️ Login failed\n\n` +
+                        `Status: ${response.status}\n` +
+                        `Message: ${data.message}\n\n` +
+                        `Response:\n${JSON.stringify(data, null, 2)}`, 
+                        'warning');
+                }
+            } catch (error) {
+                if (error.message.includes('Failed to fetch')) {
+                    showResult('loginResult', 
+                        '❌ CORS ERROR or CONNECTION FAILED!\n\n' +
+                        'Solution: Configure CORS in API Gateway\n' +
+                        'See CORS_FIX_GUIDE.md\n\n' +
+                        'Error: ' + error.message, 
+                        'error');
+                } else {
+                    showResult('loginResult', `❌ Error: ${error.message}`, 'error');
+                }
+            }
+        }
+
+        async function checkAllServices() {
+            showResult('servicesResult', 'Checking all services...', 'info');
+            
+            const services = [
+                { name: 'Eureka Dashboard', url: 'http://localhost:8761' },
+                { name: 'API Gateway', url: 'http://localhost:8090' },
+                { name: 'Customer Service', url: 'http://localhost:9001' },
+                { name: 'Telecom Service', url: 'http://localhost:8082' },
+                { name: 'Investment Service', url: 'http://localhost:8083' },
+                { name: 'Portfolio Service', url: 'http://localhost:8084' }
+            ];
+
+            let results = 'Service Status Check:\n\n';
+            
+            for (const service of services) {
+                try {
+                    const response = await fetch(service.url, { 
+                        method: 'GET',
+                        mode: 'no-cors' // This will prevent CORS errors for this test
+                    });
+                    results += `✅ ${service.name} (${service.url}) - Accessible\n`;
+                } catch (error) {
+                    results += `❌ ${service.name} (${service.url}) - NOT ACCESSIBLE\n`;
+                }
+            }
+            
+            results += '\n\nNote: This is a basic connectivity check.\n';
+            results += 'For API Gateway authentication endpoints, CORS must be configured.\n';
+            results += 'Open http://localhost:8761 in browser to see all registered services.';
+            
+            showResult('servicesResult', results, 'info');
+        }
+
+        async function runQuickDiagnosis() {
+            showResult('diagnosisResult', 'Running diagnosis...', 'info');
+            
+            let diagnosis = '🔍 QUICK DIAGNOSIS REPORT\n\n';
+            
+            // Test 1: API Gateway
+            diagnosis += '1. Testing API Gateway...\n';
+            try {
+                const response = await fetch(`${API_BASE}/actuator/health`);
+                if (response.ok) {
+                    diagnosis += '   ✅ API Gateway is running\n\n';
+                } else {
+                    diagnosis += '   ⚠️ API Gateway responded but with error\n\n';
+                }
+            } catch (error) {
+                diagnosis += '   ❌ API Gateway is NOT accessible\n';
+                diagnosis += '   Action: Start API Gateway on port 8090\n\n';
+            }
+
+            // Test 2: CORS
+            diagnosis += '2. Testing CORS Configuration...\n';
+            try {
+                const response = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Origin': window.location.origin,
+                        'Access-Control-Request-Method': 'POST'
+                    }
+                });
+                
+                if (response.ok || response.status === 200) {
+                    diagnosis += '   ✅ CORS appears to be configured\n\n';
+                } else {
+                    diagnosis += '   ❌ CORS preflight failed\n';
+                    diagnosis += '   Action: Configure CORS in API Gateway\n\n';
+                }
+            } catch (error) {
+                diagnosis += '   ❌ CORS is NOT configured or request blocked\n';
+                diagnosis += '   Action: Add CORS configuration to API Gateway\n';
+                diagnosis += '   See: CORS_FIX_GUIDE.md\n\n';
+            }
+
+            // Test 3: Frontend
+            diagnosis += '3. Frontend Check...\n';
+            diagnosis += `   ✅ Frontend is accessible at ${window.location.origin}\n\n`;
+
+            // Summary
+            diagnosis += '═══════════════════════════════════════\n';
+            diagnosis += 'RECOMMENDATIONS:\n\n';
+            diagnosis += '1. If API Gateway is not accessible:\n';
+            diagnosis += '   → cd api-gateway && mvn spring-boot:run\n\n';
+            diagnosis += '2. If CORS error:\n';
+            diagnosis += '   → Add CORS config to API Gateway\n';
+            diagnosis += '   → See CORS_FIX_GUIDE.md\n';
+            diagnosis += '   → Restart API Gateway\n\n';
+            diagnosis += '3. Verify all services in Eureka:\n';
+            diagnosis += '   → Open http://localhost:8761\n\n';
+            diagnosis += '4. Check MySQL:\n';
+            diagnosis += '   → Ensure customer_db exists\n';
+            
+            showResult('diagnosisResult', diagnosis, 'info');
+        }
+
+        // Auto-run diagnosis on page load
+        window.onload = function() {
+            console.log('Backend Connectivity Test Tool loaded');
+        };
+    </script>
+</body>
+</html>

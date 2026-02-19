@@ -1,48 +1,42 @@
 import { useEffect, useState } from "react";
-import { getCustomer, getCustomerWallet } from "../api/customerApi";
+import { getCustomerProfile } from "../api/customerApi";
+import { getUsageSummary } from "../api/usageApi";
+import { useAuth } from "../auth/AuthContext";
 import SectionCard from "../components/SectionCard";
 
 function Customer() {
   const [customer, setCustomer] = useState(null);
-  const [wallet, setWallet] = useState(null);
+  const [usageSummary, setUsageSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { customerId } = useAuth();
+
+  // Calculate wallet balance from usage summary
+  const walletBalance = usageSummary 
+    ? (usageSummary.totalRecharged || 0) - (usageSummary.totalUsed || 0)
+    : 0;
 
   useEffect(() => {
-    // ⚠️ TEMPORARY SECURITY BYPASS FOR UI DEMO
-    // ⚠️ ENABLE REAL AUTH BEFORE PRODUCTION
+    const fetchData = async () => {
+      try {
+        const [customerRes, usageRes] = await Promise.all([
+          getCustomerProfile(),
+          getUsageSummary(customerId)
+        ]);
+        setCustomer(customerRes.data);
+        setUsageSummary(usageRes.data.data);
+      } catch (err) {
+        console.error("Failed to load customer data:", err);
+        setError("Failed to load customer data");
+      } finally {
+        setLoading(false);
+      }
+    };
     
-    // 🔒 REAL BACKEND CALL (COMMENTED FOR MVP DEMO)
-    // const fetchData = async () => {
-    //   try {
-    //     const customerRes = await getCustomer(1); // customerId later dynamic
-    //     const walletRes = await getCustomerWallet(1);
-    //     setCustomer(customerRes.data);
-    //     setWallet(walletRes.data);
-    //   } catch (err) {
-    //     setError("Failed to load customer data");
-    //   } finally {
-    //     setLoading(false);
-    //   }
-    // };
-    // fetchData();
-
-    // 🟢 TEMPORARY: Mock data for demo
-    setTimeout(() => {
-      setCustomer({
-        id: 1,
-        name: "John Doe",
-        email: "john.doe@example.com",
-        phoneNumber: "+1-234-567-8900",
-        createdAt: "2025-01-15",
-      });
-      setWallet({
-        balance: 2500,
-        currency: "INR",
-      });
-      setLoading(false);
-    }, 600); // Simulate network delay
-  }, []);
+    if (customerId) {
+      fetchData();
+    }
+  }, [customerId]);
 
   if (loading) {
     return (
@@ -68,20 +62,18 @@ function Customer() {
       <SectionCard title="Customer Profile">
         <div className="space-y-3">
           <div>
-            <p className="text-sm text-gray-500">Name</p>
-            <p className="font-semibold">{customer.name}</p>
+            <p className="text-sm text-gray-500">Customer ID</p>
+            <p className="font-semibold">{customer.id}</p>
           </div>
           <div>
             <p className="text-sm text-gray-500">Email</p>
             <p className="font-semibold">{customer.email}</p>
           </div>
           <div>
-            <p className="text-sm text-gray-500">Phone Number</p>
-            <p className="font-semibold">{customer.phoneNumber}</p>
-          </div>
-          <div>
             <p className="text-sm text-gray-500">Member Since</p>
-            <p className="font-semibold">{customer.createdAt}</p>
+            <p className="font-semibold">
+              {customer.createdAt ? new Date(customer.createdAt).toLocaleDateString() : "N/A"}
+            </p>
           </div>
         </div>
       </SectionCard>
@@ -90,7 +82,7 @@ function Customer() {
       <SectionCard title="Wallet Balance">
         <div>
           <p className="text-3xl font-bold text-accent">
-            ₹ {wallet?.balance || 0}
+            ₹ {walletBalance}
           </p>
           <p className="text-sm text-gray-500 mt-2">
             Current wallet balance (read-only)
